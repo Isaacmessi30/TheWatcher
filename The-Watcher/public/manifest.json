@@ -1,0 +1,14 @@
+{
+  "name": "The Watcher",
+  "short_name": "Watcher",
+  "description": "Track prices, stock, sizes and reminders.",
+  "start_url": "/dashboard",
+  "display": "standalone",
+  "background_color": "#F3EFE2",
+  "theme_color": "#EFF7FB",
+  "orientation": "portrait-primary",
+  "icons": [
+    { "src": "/icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" },
+    { "src": "/icons/apple-touch-icon.svg", "sizes": "180x180", "type": "image/svg+xml" }
+  ]
+}
