@@ -1,0 +1,27 @@
+{
+  "appName": "The Watcher",
+  "currency": "SEK",
+  "premiumPrice": 69,
+  "freeWatchlistLimit": 10,
+  "premiumWatchlistLimit": 100,
+  "freeNotificationLimit": 10,
+  "premiumNotificationLimit": 100,
+  "freeCheckIntervalMinutes": 45,
+  "premiumCheckIntervalMinutes": 20,
+  "allowSmsForPremium": true,
+  "allowEmailForPremium": true,
+  "adsEnabled": true,
+  "adRewardExtraNotifications": 1,
+  "adRewardExtraWatchlistSlots": 1,
+  "maxAdRewardsPerDay": 3,
+  "supportEmail": "support@thewatcher.app",
+  "theme": {
+    "amber": "#F5B642",
+    "turquoise": "#38C6C2",
+    "sand": "#E7D3A8",
+    "ecru": "#F3EFE2",
+    "white": "#FFFFFF",
+    "navy": "#0B1F3A",
+    "blue": "#4DA3FF"
+  }
+}

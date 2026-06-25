@@ -1,0 +1,4 @@
+[
+  { "code": "SUMMER25", "discountPercent": 25, "active": true, "expiresAt": "2026-12-31", "maxUses": 100, "uses": 18 },
+  { "code": "DEV100", "discountPercent": 100, "active": true, "expiresAt": "2026-12-31", "maxUses": 50, "uses": 7 }
+]
