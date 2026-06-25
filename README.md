@@ -448,3 +448,4 @@ Use `node start.js --dev` for development mode.
 - `public/service-worker.js` implements the offline cache and Web Push event handling.
 
 The frontend uses realistic local state. Production wiring still requires an auth provider, database client, payment provider, VAPID-backed Web Push sender, and store-specific product parsers.
+# TheWatcher
