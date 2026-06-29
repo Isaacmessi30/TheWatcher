@@ -1,7 +1,7 @@
 {
   "appName": "The Watcher",
   "currency": "SEK",
-  "premiumPrice": 69,
+  "premiumPrice": 49,
   "freeWatchlistLimit": 10,
   "premiumWatchlistLimit": 100,
   "freeNotificationLimit": 10,
