@@ -7,7 +7,7 @@ export async function GET() {
   const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY?.trim();
   if (!publicKey) {
     return NextResponse.json(
-      { error: "Push notifications need NEXT_PUBLIC_VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY in .env.local" },
+      { error: "Push notifications are not configured on this deployment" },
       { status: 503 }
     );
   }
