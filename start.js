@@ -9,7 +9,7 @@ const path = require("node:path");
 const root = __dirname;
 const npm = process.platform === "win32" ? "npm.cmd" : "npm";
 const isDev = process.argv.includes("--dev");
-const host = process.env.HOST || "127.0.0.1";
+const host = process.env.HOST || "0.0.0.0";
 const port = process.env.PORT || "3000";
 const cronSecret = process.env.CRON_SECRET || randomBytes(24).toString("hex");
 const checkIntervalMinutes = Math.max(1, Number(process.env.CHECK_INTERVAL_MINUTES || "30"));

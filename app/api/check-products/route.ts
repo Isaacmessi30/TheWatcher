@@ -81,31 +81,7 @@ function buildAlerts(item: any, next: Awaited<ReturnType<typeof fetchProductInfo
   return alerts;
 }
 
-export async function POST(request: NextRequest) {
-  let body: { link?: unknown; scheduled?: unknown };
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ error: "A JSON request body is required" }, { status: 400 });
-  }
-
-  if (typeof body.link === "string") {
-    const token = getAuthToken(request);
-    if (!token || !verifyToken(token)) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    try {
-      return NextResponse.json(await fetchProductInfo(body.link));
-    } catch (error) {
-      if (error instanceof ProductFetchError) {
-        return NextResponse.json({ error: error.message }, { status: error.status });
-      }
-      console.error("Product fetch failed:", error);
-      return NextResponse.json({ error: "Could not read this product" }, { status: 500 });
-    }
-  }
-
+async function runScheduledCheck(request: NextRequest) {
   const secret = request.headers.get("authorization");
   const cronAllowed =
     process.env.CRON_SECRET
@@ -189,4 +165,35 @@ export async function POST(request: NextRequest) {
     alertsQueued,
     message: "Scheduled checker completed.",
   });
+}
+
+export async function GET(request: NextRequest) {
+  return runScheduledCheck(request);
+}
+
+export async function POST(request: NextRequest) {
+  const body = await request.json().catch(() => null) as { link?: unknown; scheduled?: unknown } | null;
+
+  if (typeof body?.link === "string") {
+    const token = getAuthToken(request);
+    if (!token || !verifyToken(token)) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    try {
+      return NextResponse.json(await fetchProductInfo(body.link));
+    } catch (error) {
+      if (error instanceof ProductFetchError) {
+        return NextResponse.json({ error: error.message }, { status: error.status });
+      }
+      console.error("Product fetch failed:", error);
+      return NextResponse.json({ error: "Could not read this product" }, { status: 500 });
+    }
+  }
+
+  if (!body) {
+    return NextResponse.json({ error: "A JSON request body is required" }, { status: 400 });
+  }
+
+  return runScheduledCheck(request);
 }

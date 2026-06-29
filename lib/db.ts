@@ -63,7 +63,24 @@ const camelCaseIdentifiers = [
 ];
 
 function usesPostgres() {
-  return Boolean(process.env.DATABASE_URL?.trim());
+  return Boolean(getPostgresUrl());
+}
+
+function getPostgresUrl() {
+  return (
+    process.env.DATABASE_URL ||
+    process.env.POSTGRES_URL ||
+    process.env.POSTGRES_PRISMA_URL ||
+    ""
+  ).trim();
+}
+
+function assertDatabaseConfigured() {
+  if (process.env.VERCEL && !getPostgresUrl()) {
+    throw new Error(
+      "A persistent Postgres database is required on Vercel. Connect Neon and set DATABASE_URL."
+    );
+  }
 }
 
 function getSqliteDb(): sqlite3.Database {
@@ -75,11 +92,16 @@ function getSqliteDb(): sqlite3.Database {
 
 function getPostgresPool() {
   if (!postgresPool) {
-    const connectionString = process.env.DATABASE_URL?.trim();
+    const connectionString = getPostgresUrl();
     if (!connectionString) throw new Error("DATABASE_URL is required for Neon Postgres");
     postgresPool = new pg.Pool({
       connectionString,
-      max: Number(process.env.DATABASE_POOL_MAX || 5),
+      max: Number(process.env.DATABASE_POOL_MAX || (process.env.VERCEL ? 1 : 5)),
+      idleTimeoutMillis: 10_000,
+      connectionTimeoutMillis: 10_000,
+    });
+    postgresPool.on("error", (error) => {
+      console.error("Unexpected Postgres pool error:", error);
     });
   }
   return postgresPool;
@@ -178,6 +200,7 @@ async function initializeDatabaseInternal() {
   initializing = true;
 
   try {
+    assertDatabaseConfigured();
     if (usesPostgres()) {
       await initializePostgresDatabase();
     } else {
