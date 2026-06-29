@@ -91,7 +91,7 @@ async function getSqliteDb(): Promise<SqliteDatabase> {
   }
 
   if (!sqliteDbPromise) {
-    sqliteDbPromise = import("sqlite3").then((module) => {
+    sqliteDbPromise = import(/* webpackIgnore: true */ "sqlite3").then((module) => {
       const sqlite3 = module.default;
       return new Promise<SqliteDatabase>((resolve, reject) => {
         const database = new sqlite3.Database(sqliteDbPath, (error) => {
