@@ -28,6 +28,14 @@ function setAuthCookie(req: NextRequest, response: NextResponse, token: string) 
   });
 }
 
+export async function GET() {
+  const clientId = getGoogleClientId();
+  return NextResponse.json(
+    { configured: Boolean(clientId), clientId },
+    { headers: { "Cache-Control": "no-store" } }
+  );
+}
+
 export async function POST(req: NextRequest) {
   try {
     const clientId = getGoogleClientId();

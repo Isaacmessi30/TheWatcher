@@ -1963,7 +1963,7 @@ export function AuthPage({ mode }: { mode: "login" | "signup" | "forgot" }) {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
-  const googleClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
+  const [googleClientId, setGoogleClientId] = useState("");
 
   const title = mode === "login" ? "Welcome back" : mode === "signup" ? "Create your account" : "Reset your password";
   const body = mode === "login" ? "Your watchlist has been waiting." : mode === "signup" ? "Start watching the things worth waiting for." : submitted ? resetToken ? "Choose a new password for your account." : "Open the secure link from your email or enter the reset code." : "We'll send you a secure reset link.";
@@ -1973,6 +1973,26 @@ export function AuthPage({ mode }: { mode: "login" | "signup" | "forgot" }) {
     if (nextPath?.startsWith("/") && !nextPath.startsWith("//")) return nextPath;
     return "/dashboard";
   }
+
+  useEffect(() => {
+    if (mode === "forgot") return;
+
+    let cancelled = false;
+    fetch("/api/auth/google", { cache: "no-store" })
+      .then((response) => response.json())
+      .then((data) => {
+        if (!cancelled && data?.configured && typeof data.clientId === "string") {
+          setGoogleClientId(data.clientId);
+        }
+      })
+      .catch((fetchError) => {
+        console.error("Could not load Google sign-in configuration:", fetchError);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [mode]);
 
   useEffect(() => {
     if (mode === "forgot" || !googleClientId || !googleButtonRef.current) return;
