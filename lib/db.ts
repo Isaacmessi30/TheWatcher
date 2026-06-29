@@ -1,13 +1,14 @@
 import pg from "pg";
-import sqlite3 from "sqlite3";
 import path from "path";
-import { promisify } from "util";
+
+type SqliteDatabase = import("sqlite3").Database;
 
 const sqliteDbPath = process.env.DATABASE_PATH
   ? path.resolve(process.cwd(), process.env.DATABASE_PATH)
   : path.join(process.cwd(), "watcher.db");
 
-let sqliteDb: sqlite3.Database | null = null;
+let sqliteDb: SqliteDatabase | null = null;
+let sqliteDbPromise: Promise<SqliteDatabase> | null = null;
 let postgresPool: pg.Pool | null = null;
 let initialized = false;
 let initializing = false;
@@ -83,11 +84,31 @@ function assertDatabaseConfigured() {
   }
 }
 
-function getSqliteDb(): sqlite3.Database {
-  if (!sqliteDb) {
-    sqliteDb = new sqlite3.Database(sqliteDbPath);
+async function getSqliteDb(): Promise<SqliteDatabase> {
+  if (sqliteDb) return sqliteDb;
+  if (process.env.VERCEL) {
+    throw new Error("SQLite is unavailable on Vercel. Connect Neon and set DATABASE_URL.");
   }
-  return sqliteDb;
+
+  if (!sqliteDbPromise) {
+    sqliteDbPromise = import("sqlite3").then((module) => {
+      const sqlite3 = module.default;
+      return new Promise<SqliteDatabase>((resolve, reject) => {
+        const database = new sqlite3.Database(sqliteDbPath, (error) => {
+          if (error) {
+            reject(error);
+            return;
+          }
+          sqliteDb = database;
+          resolve(database);
+        });
+      });
+    }).finally(() => {
+      sqliteDbPromise = null;
+    });
+  }
+
+  return sqliteDbPromise;
 }
 
 function getPostgresPool() {
@@ -137,23 +158,35 @@ function normalizeRows<T>(rows: T[]): T[] {
   });
 }
 
-const sqliteRun = promisify(
-  (sql: string, params: unknown[], callback: (err: Error | null) => void) => {
-    getSqliteDb().run(sql, params, callback);
-  }
-) as (sql: string, params: unknown[]) => Promise<void>;
+async function sqliteRun(sql: string, params: unknown[]): Promise<void> {
+  const database = await getSqliteDb();
+  await new Promise<void>((resolve, reject) => {
+    database.run(sql, params, (error) => {
+      if (error) reject(error);
+      else resolve();
+    });
+  });
+}
 
-const sqliteGet = promisify(
-  (sql: string, params: unknown[], callback: (err: Error | null, row: unknown) => void) => {
-    getSqliteDb().get(sql, params, callback);
-  }
-) as (sql: string, params: unknown[]) => Promise<unknown>;
+async function sqliteGet(sql: string, params: unknown[]): Promise<unknown> {
+  const database = await getSqliteDb();
+  return new Promise((resolve, reject) => {
+    database.get(sql, params, (error, row) => {
+      if (error) reject(error);
+      else resolve(row);
+    });
+  });
+}
 
-const sqliteAll = promisify(
-  (sql: string, params: unknown[], callback: (err: Error | null, rows: unknown[]) => void) => {
-    getSqliteDb().all(sql, params, callback);
-  }
-) as (sql: string, params: unknown[]) => Promise<unknown[]>;
+async function sqliteAll(sql: string, params: unknown[]): Promise<unknown[]> {
+  const database = await getSqliteDb();
+  return new Promise((resolve, reject) => {
+    database.all(sql, params, (error, rows) => {
+      if (error) reject(error);
+      else resolve(rows);
+    });
+  });
+}
 
 export async function dbRun(sql: string, params: unknown[] = []): Promise<void> {
   await ensureInitialized();
@@ -408,7 +441,7 @@ async function initializePostgresDatabase() {
 }
 
 async function initializeSqliteDatabase() {
-  const database = getSqliteDb();
+  const database = await getSqliteDb();
 
   const schema = `
     CREATE TABLE IF NOT EXISTS users (
