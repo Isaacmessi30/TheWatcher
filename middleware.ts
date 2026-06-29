@@ -5,10 +5,6 @@ import { getJwtSecretBytes } from "@/lib/auth-secret";
 const AUTH_ROUTES = new Set(["/login", "/signup", "/forgot-password"]);
 
 function appOrigin(request: NextRequest): string {
-  if (process.env.NODE_ENV === "production" && process.env.NEXT_PUBLIC_APP_URL) {
-    return new URL(process.env.NEXT_PUBLIC_APP_URL).origin;
-  }
-
   const forwardedHost = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
   const host = forwardedHost || request.headers.get("host");
   const forwardedProtocol = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
