@@ -57,6 +57,8 @@ const camelCaseIdentifiers = [
   "stripeSubscriptionId",
   "currentPeriodEnd",
   "expiresAt",
+  "discountPercent",
+  "maxUses",
   "codeHash",
   "consumedAt",
   "sentAt",
@@ -240,9 +242,26 @@ async function initializeDatabaseInternal() {
       await initializeSqliteDatabase();
     }
 
+    await seedDefaultCoupons();
     initialized = true;
   } finally {
     initializing = false;
+  }
+}
+
+async function seedDefaultCoupons() {
+  const defaults = [
+    ["coupon_summer50", "SUMMER50", 50, "2026-12-31", 100, 18],
+    ["coupon_dev100", "DEV100", 100, "2026-12-31", 50, 7],
+  ];
+
+  for (const coupon of defaults) {
+    await dbRun(
+      `INSERT INTO coupons (id, code, discountPercent, active, expiresAt, maxUses, uses)
+       VALUES (?, ?, ?, 1, ?, ?, ?)
+       ON CONFLICT(code) DO NOTHING`,
+      coupon
+    );
   }
 }
 
@@ -418,6 +437,18 @@ async function initializePostgresDatabase() {
       "updatedAt" TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
     );
 
+    CREATE TABLE IF NOT EXISTS coupons (
+      id TEXT PRIMARY KEY,
+      code TEXT UNIQUE NOT NULL,
+      "discountPercent" INTEGER NOT NULL,
+      active INTEGER DEFAULT 1,
+      "expiresAt" DATE NOT NULL,
+      "maxUses" INTEGER NOT NULL,
+      uses INTEGER DEFAULT 0,
+      "createdAt" TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+      "updatedAt" TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+    );
+
     CREATE INDEX IF NOT EXISTS idx_users_email ON users(email);
     CREATE INDEX IF NOT EXISTS idx_users_googleId ON users("googleId");
     CREATE INDEX IF NOT EXISTS idx_watchlist_userId ON watchlist_items("userId");
@@ -427,6 +458,7 @@ async function initializePostgresDatabase() {
     CREATE INDEX IF NOT EXISTS idx_push_subscriptions_userId ON push_subscriptions("userId");
     CREATE INDEX IF NOT EXISTS idx_help_tickets_userId ON help_tickets("userId");
     CREATE INDEX IF NOT EXISTS idx_help_tickets_status_createdAt ON help_tickets(status, "createdAt");
+    CREATE INDEX IF NOT EXISTS idx_coupons_code ON coupons(code);
     CREATE INDEX IF NOT EXISTS idx_verification_codes_email_purpose ON verification_codes(email, purpose, "createdAt");
     CREATE INDEX IF NOT EXISTS idx_verification_codes_userId ON verification_codes("userId");
     CREATE INDEX IF NOT EXISTS idx_email_delivery_log_createdAt ON email_delivery_log("createdAt");
@@ -621,6 +653,18 @@ async function initializeSqliteDatabase() {
       FOREIGN KEY (userId) REFERENCES users(id) ON DELETE CASCADE
     );
 
+    CREATE TABLE IF NOT EXISTS coupons (
+      id TEXT PRIMARY KEY,
+      code TEXT UNIQUE NOT NULL,
+      discountPercent INTEGER NOT NULL,
+      active BOOLEAN DEFAULT 1,
+      expiresAt DATE NOT NULL,
+      maxUses INTEGER NOT NULL,
+      uses INTEGER DEFAULT 0,
+      createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+      updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP
+    );
+
     CREATE INDEX IF NOT EXISTS idx_users_email ON users(email);
     CREATE INDEX IF NOT EXISTS idx_watchlist_userId ON watchlist_items(userId);
     CREATE INDEX IF NOT EXISTS idx_notifications_userId ON notifications(userId);
@@ -629,6 +673,7 @@ async function initializeSqliteDatabase() {
     CREATE INDEX IF NOT EXISTS idx_push_subscriptions_userId ON push_subscriptions(userId);
     CREATE INDEX IF NOT EXISTS idx_help_tickets_userId ON help_tickets(userId);
     CREATE INDEX IF NOT EXISTS idx_help_tickets_status_createdAt ON help_tickets(status, createdAt);
+    CREATE INDEX IF NOT EXISTS idx_coupons_code ON coupons(code);
     CREATE INDEX IF NOT EXISTS idx_verification_codes_email_purpose ON verification_codes(email, purpose, createdAt);
     CREATE INDEX IF NOT EXISTS idx_verification_codes_userId ON verification_codes(userId);
     CREATE INDEX IF NOT EXISTS idx_email_delivery_log_createdAt ON email_delivery_log(createdAt);

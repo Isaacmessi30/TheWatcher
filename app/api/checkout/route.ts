@@ -4,7 +4,7 @@ import { verifyToken, generateId } from "@/lib/auth";
 import { getAuthToken } from "@/lib/request-auth";
 import Stripe from "stripe";
 import config from "@/config.json";
-import couponCodes from "@/couponCodes.json";
+import { incrementCouponUse, validateCoupon } from "@/lib/coupons";
 
 function getStripe() {
   const secretKey = process.env.STRIPE_SECRET_KEY?.trim();
@@ -15,21 +15,6 @@ function getStripe() {
   return new Stripe(secretKey, {
     apiVersion: "2023-10-16",
   });
-}
-
-function validCouponDiscount(couponCode: unknown) {
-  if (typeof couponCode !== "string") return 0;
-  const normalizedCode = couponCode.trim().toUpperCase();
-  if (!normalizedCode) return 0;
-
-  const coupon = couponCodes.find((item) => item.code === normalizedCode);
-  const valid =
-    coupon &&
-    coupon.active &&
-    new Date(coupon.expiresAt) >= new Date() &&
-    coupon.uses < coupon.maxUses;
-
-  return valid ? coupon.discountPercent : 0;
 }
 
 async function activatePremium(userId: string) {
@@ -59,7 +44,8 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json().catch(() => ({}));
-    const discountPercent = validCouponDiscount(body?.couponCode);
+    const coupon = await validateCoupon(body?.couponCode);
+    const discountPercent = coupon ? Number(coupon.discountPercent) : 0;
     const finalPrice = Math.max(0, Math.round(config.premiumPrice * (1 - discountPercent / 100)));
 
     const user = await dbGet("SELECT email, plan FROM users WHERE id = ?", [decoded.userId]);
@@ -69,6 +55,7 @@ export async function POST(req: NextRequest) {
 
     if (finalPrice <= 0) {
       await activatePremium(decoded.userId);
+      if (coupon) await incrementCouponUse(coupon.id);
       return NextResponse.json({
         activated: true,
         message: "Premium activated.",
@@ -128,6 +115,7 @@ export async function POST(req: NextRequest) {
       cancel_url: `${process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"}/premium?canceled=true`,
     });
 
+    if (coupon) await incrementCouponUse(coupon.id);
     return NextResponse.json({
       sessionId: checkoutSession.id,
       url: checkoutSession.url,

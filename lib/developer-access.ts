@@ -3,7 +3,7 @@ type RoleBearingUser = {
   role?: string | null;
 };
 
-function developerEmails() {
+export function developerEmail() {
   return [
     process.env.DEV_ACCOUNT_EMAILS,
     process.env.DEVELOPER_EMAILS,
@@ -12,17 +12,18 @@ function developerEmails() {
     .filter(Boolean)
     .flatMap((value) => String(value).split(","))
     .map((email) => email.trim().toLowerCase())
-    .filter(Boolean);
+    .find(Boolean) || "";
 }
 
 export function isDeveloperEmail(email: string | null | undefined) {
   if (!email) return false;
-  return developerEmails().includes(email.trim().toLowerCase());
+  return email.trim().toLowerCase() === developerEmail();
 }
 
 export function effectiveUserRole(user: RoleBearingUser | null | undefined) {
   if (!user) return null;
   if (isDeveloperEmail(user.email)) return "dev";
+  if (user.role === "dev") return "user";
   return user.role || "user";
 }
 
@@ -31,6 +32,5 @@ export function withEffectiveUserRole<T extends RoleBearingUser>(user: T): T {
 }
 
 export function isDeveloperUser(user: RoleBearingUser | null | undefined) {
-  const role = effectiveUserRole(user);
-  return role === "dev" || role === "admin";
+  return effectiveUserRole(user) === "dev";
 }

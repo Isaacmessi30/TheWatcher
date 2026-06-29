@@ -2,6 +2,8 @@ import { dbAll, dbGet, dbRun } from "./db";
 import { generateId } from "./auth";
 import { sendEmail } from "./email";
 import { helpReplyEmail } from "./email-templates";
+import { developerEmail } from "./developer-access";
+import { deliverAlert } from "./notification-delivery";
 
 export type TicketStatus = "open" | "pending" | "resolved";
 
@@ -26,7 +28,27 @@ export async function createHelpTicket({
      VALUES (?, ?, ?, ?, ?, ?, ?, 'open', 'normal')`,
     [id, userId, accountEmail, accountName || null, title, description, imageUrl || null]
   );
-  return getHelpTicket(id);
+  const ticket = await getHelpTicket(id);
+  const devEmail = developerEmail();
+  if (devEmail) {
+    try {
+      const developer = await dbGet("SELECT id, email, phone FROM users WHERE lower(email) = ?", [devEmail]);
+      if (developer) {
+        await deliverAlert({
+          userId: developer.id,
+          email: developer.email,
+          phone: developer.phone,
+          title: "New help request",
+          body: `${accountEmail}: ${title}`,
+          type: "help-ticket",
+          methods: "push",
+        });
+      }
+    } catch (error) {
+      console.error("Could not notify developer about help ticket:", error);
+    }
+  }
+  return ticket;
 }
 
 export async function getHelpTicket(id: string) {
@@ -135,8 +157,8 @@ export async function replyToHelpTicket(id: string, replyBody: string, repliedBy
 
   await dbRun(
     `UPDATE help_tickets
-     SET replyBody = ?, repliedBy = ?, repliedAt = CURRENT_TIMESTAMP, status = 'resolved',
-         resolvedAt = CURRENT_TIMESTAMP, updatedAt = CURRENT_TIMESTAMP, lastActivityAt = CURRENT_TIMESTAMP
+     SET replyBody = ?, repliedBy = ?, repliedAt = CURRENT_TIMESTAMP, status = 'pending',
+         resolvedAt = NULL, updatedAt = CURRENT_TIMESTAMP, lastActivityAt = CURRENT_TIMESTAMP
      WHERE id = ?`,
     [replyBody.trim(), repliedBy, id]
   );

@@ -73,7 +73,7 @@ function BottomNav() {
   const pathname = usePathname();
   const { user } = useAuth();
   const [open, setOpen] = useState(false);
-  const items = user?.role === "dev" || user?.role === "admin"
+  const items = user?.role === "dev"
     ? [...navItems, { href: "/dev", label: "Dev", icon: ShieldCheck }]
     : navItems;
   return <>
@@ -1656,7 +1656,7 @@ function HelpCenter() {
 
 function DevDashboard() {
   const { token, user } = useAuth();
-  const [tab, setTab] = useState<"help" | "users">("help");
+  const [tab, setTab] = useState<"help" | "users" | "coupons">("help");
   const [tickets, setTickets] = useState<any[]>([]);
   const [selectedTicket, setSelectedTicket] = useState<any | null>(null);
   const [ticketPage, setTicketPage] = useState(1);
@@ -1665,11 +1665,17 @@ function DevDashboard() {
   const [ticketQuery, setTicketQuery] = useState("");
   const [replyBody, setReplyBody] = useState("");
   const [users, setUsers] = useState<any[]>([]);
+  const [expandedUserId, setExpandedUserId] = useState<string | null>(null);
   const [userQuery, setUserQuery] = useState("");
   const [duration, setDuration] = useState("30d");
+  const [coupons, setCoupons] = useState<any[]>([]);
+  const [couponCode, setCouponCode] = useState("");
+  const [couponDiscount, setCouponDiscount] = useState("20");
+  const [couponExpiry, setCouponExpiry] = useState("2026-12-31");
+  const [couponMaxUses, setCouponMaxUses] = useState("100");
   const [toast, setToast] = useState("");
 
-  const canUseDev = user?.role === "dev" || user?.role === "admin";
+  const canUseDev = user?.role === "dev";
 
   async function fetchTickets(page = ticketPage) {
     const params = new URLSearchParams({ page: String(page), status: ticketStatus, query: ticketQuery });
@@ -1692,12 +1698,23 @@ function DevDashboard() {
     else setToast(data?.error || "Could not load users");
   }
 
+  async function fetchCoupons() {
+    const response = await fetch("/api/dev/coupons", { headers: authHeaders(token) });
+    const data = await response.json().catch(() => null);
+    if (response.ok) setCoupons(data.coupons || []);
+    else setToast(data?.error || "Could not load coupons");
+  }
+
   useEffect(() => {
     if (canUseDev) fetchTickets(1);
   }, [canUseDev, ticketStatus]);
 
   useEffect(() => {
     if (canUseDev && tab === "users") fetchUsers();
+  }, [canUseDev, tab]);
+
+  useEffect(() => {
+    if (canUseDev && tab === "coupons") fetchCoupons();
   }, [canUseDev, tab]);
 
   async function updateTicket(action: string, payload: Record<string, unknown> = {}) {
@@ -1712,7 +1729,7 @@ function DevDashboard() {
       setToast(data?.error || "Ticket update failed");
       return;
     }
-    setToast(action === "reply" ? "Reply sent and ticket resolved" : "Ticket updated");
+    setToast(action === "reply" ? "Reply sent; ticket is still pending" : "Ticket updated");
     setSelectedTicket(data.ticket || null);
     setReplyBody("");
     fetchTickets(ticketPage);
@@ -1729,15 +1746,57 @@ function DevDashboard() {
     if (response.ok) fetchUsers();
   }
 
+  async function createCouponCode(event: FormEvent) {
+    event.preventDefault();
+    const response = await fetch("/api/dev/coupons", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...authHeaders(token) },
+      body: JSON.stringify({
+        code: couponCode,
+        discountPercent: Number(couponDiscount),
+        expiresAt: couponExpiry,
+        maxUses: Number(couponMaxUses),
+      }),
+    });
+    const data = await response.json().catch(() => null);
+    setToast(response.ok ? "Coupon created" : data?.error || "Could not create coupon");
+    if (response.ok) {
+      setCouponCode("");
+      fetchCoupons();
+    }
+  }
+
+  async function updateCoupon(id: string, active: boolean) {
+    const response = await fetch("/api/dev/coupons", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", ...authHeaders(token) },
+      body: JSON.stringify({ id, active }),
+    });
+    const data = await response.json().catch(() => null);
+    setToast(response.ok ? "Coupon updated" : data?.error || "Could not update coupon");
+    if (response.ok) fetchCoupons();
+  }
+
+  async function removeCoupon(id: string) {
+    const response = await fetch(`/api/dev/coupons?id=${encodeURIComponent(id)}`, {
+      method: "DELETE",
+      headers: authHeaders(token),
+    });
+    const data = await response.json().catch(() => null);
+    setToast(response.ok ? "Coupon deleted" : data?.error || "Could not delete coupon");
+    if (response.ok) fetchCoupons();
+  }
+
   if (!canUseDev) {
     return <Shell><Empty icon={<ShieldCheck />} title="Dev access required" body="Your account does not have the dev or admin role." /></Shell>;
   }
 
   return <Shell>
     <PageTitle title="Dev Dashboard">Manage users and answer Help Center requests without leaving the app.</PageTitle>
-    <div className="button-pair">
+    <div className="dev-section-nav">
       <button className={tab === "help" ? "primary" : "secondary"} onClick={() => setTab("help")}><Mail />Help center</button>
       <button className={tab === "users" ? "primary" : "secondary"} onClick={() => setTab("users")}><UserRound />Manage user</button>
+      <button className={tab === "coupons" ? "primary" : "secondary"} onClick={() => setTab("coupons")}><Crown />Coupons</button>
     </div>
 
     {tab === "help" ? (
@@ -1759,7 +1818,7 @@ function DevDashboard() {
           </article>
           <section className="form-section glass" style={{ marginTop: "12px" }}>
             <h3>Reply</h3>
-            <p>The user receives this by email. The ticket auto-resolves when sent.</p>
+            <p>The user receives this by email. The ticket stays pending until you resolve it manually.</p>
             <textarea value={replyBody} onChange={(event) => setReplyBody(event.target.value)} placeholder="Write a clear answer with next steps. Mention if they should attach screenshots or product links." style={{ width: "100%", minHeight: "170px", border: "1px solid #fff", borderRadius: "18px", padding: "14px", marginTop: "12px" }} />
             <div className="button-pair">
               <button className="secondary" onClick={() => updateTicket("status", { status: "resolved" })}>Mark resolved</button>
@@ -1800,7 +1859,7 @@ function DevDashboard() {
           </div>
         </section>
       )
-    ) : (
+    ) : tab === "users" ? (
       <section className="section">
         <div className="input-row glass">
           <Search />
@@ -1813,21 +1872,55 @@ function DevDashboard() {
         </label>
         <div className="watch-list" style={{ marginTop: "14px" }}>
           {users.map((item) => (
-            <article key={item.id} className="form-section glass">
-              <div style={{ display: "flex", justifyContent: "space-between", gap: "12px" }}>
+            <article key={item.id} className="dev-user-card glass">
+              <button
+                type="button"
+                className="dev-user-summary"
+                onClick={() => setExpandedUserId((current) => current === item.id ? null : item.id)}
+                aria-expanded={expandedUserId === item.id}
+              >
                 <div>
                   <h3 style={{ margin: 0 }}>{item.name || item.email}</h3>
                   <p>{item.email} · {item.plan} · role {item.role || "user"}</p>
                   <p>2FA: {item.twoFactorEnabled ? item.twoFactorMethod : "off"} · banned: {item.bannedAt ? "yes" : "no"}</p>
                 </div>
+                <ChevronRight className={expandedUserId === item.id ? "is-open" : ""} />
+              </button>
+              {expandedUserId === item.id ? (
+                <div className="dev-user-actions">
+                  <button className="small-action" onClick={() => userAction(item.id, "give_premium")}>Give premium</button>
+                  <button className="small-action" onClick={() => userAction(item.id, "revoke_premium")}>Revoke premium</button>
+                  <button className="small-action" onClick={() => userAction(item.id, item.bannedAt ? "unban" : "ban")}>{item.bannedAt ? "Unban" : "Ban user"}</button>
+                  <button className="small-action" onClick={() => userAction(item.id, item.twoFactorEnabled ? "disable_2fa" : "enable_2fa")}>{item.twoFactorEnabled ? "Disable 2FA" : "Enable 2FA"}</button>
+                </div>
+              ) : null}
+            </article>
+          ))}
+        </div>
+      </section>
+    ) : (
+      <section className="section">
+        <form className="form-section glass" onSubmit={createCouponCode}>
+          <h3>Create coupon</h3>
+          <div className="dev-coupon-form">
+            <label className="field"><span>Code</span><input required value={couponCode} onChange={(event) => setCouponCode(event.target.value.toUpperCase())} placeholder="WELCOME20" /></label>
+            <label className="field"><span>Discount %</span><input required type="number" min={1} max={100} value={couponDiscount} onChange={(event) => setCouponDiscount(event.target.value)} /></label>
+            <label className="field"><span>Expires</span><input required type="date" value={couponExpiry} onChange={(event) => setCouponExpiry(event.target.value)} /></label>
+            <label className="field"><span>Maximum uses</span><input required type="number" min={1} value={couponMaxUses} onChange={(event) => setCouponMaxUses(event.target.value)} /></label>
+          </div>
+          <button className="primary big">Create coupon</button>
+        </form>
+        <div className="watch-list" style={{ marginTop: "14px" }}>
+          {coupons.map((coupon) => (
+            <article key={coupon.id} className="dev-coupon-card glass">
+              <div>
+                <small>{coupon.active ? "Active" : "Paused"} · expires {String(coupon.expiresAt).slice(0, 10)}</small>
+                <h3>{coupon.code}</h3>
+                <p>{coupon.discountPercent}% off · {coupon.uses}/{coupon.maxUses} uses</p>
               </div>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px", marginTop: "12px" }}>
-                <button className="small-action" onClick={() => userAction(item.id, "give_premium")}>Give premium</button>
-                <button className="small-action" onClick={() => userAction(item.id, "revoke_premium")}>Revoke premium</button>
-                <button className="small-action" onClick={() => userAction(item.id, item.bannedAt ? "unban" : "ban")}>{item.bannedAt ? "Unban" : "Ban"}</button>
-                <button className="small-action" onClick={() => userAction(item.id, item.twoFactorEnabled ? "disable_2fa" : "enable_2fa")}>{item.twoFactorEnabled ? "Disable 2FA" : "Enable 2FA"}</button>
-                <button className="small-action" onClick={() => userAction(item.id, "set_role", { role: "dev" })}>Make dev</button>
-                <button className="small-action" onClick={() => userAction(item.id, "set_role", { role: "user" })}>Make user</button>
+              <div className="dev-coupon-actions">
+                <button className="small-action" onClick={() => updateCoupon(coupon.id, !coupon.active)}>{coupon.active ? "Pause" : "Activate"}</button>
+                <button className="small-action danger" onClick={() => removeCoupon(coupon.id)}>Delete</button>
               </div>
             </article>
           ))}
@@ -1840,7 +1933,6 @@ function DevDashboard() {
 
 function Premium() {
   const { user, token, refreshUser } = useAuth();
-  const coupons = require("@/couponCodes.json");
   const [code, setCode] = useState("");
   const [discount, setDiscount] = useState(0);
   const [message, setMessage] = useState("");
@@ -1848,16 +1940,20 @@ function Premium() {
 
   const price = useMemo(() => Math.round(config.premiumPrice * (1 - discount / 100)), [discount]);
 
-  function apply() {
-    const coupon = coupons.find((c: any) => c.code === code.trim().toUpperCase());
-    const valid = coupon && coupon.active && new Date(coupon.expiresAt) >= new Date() && coupon.uses < coupon.maxUses;
-    if (valid) {
-      setDiscount(coupon.discountPercent);
-      setMessage(`${coupon.discountPercent}% summer saving applied`);
-    } else {
+  async function apply() {
+    const response = await fetch("/api/coupons/validate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code }),
+    });
+    const data = await response.json().catch(() => null);
+    if (!response.ok) {
       setDiscount(0);
-      setMessage("This coupon is invalid or has expired");
+      setMessage(data?.error || "This coupon is invalid or has expired");
+      return;
     }
+    setDiscount(Number(data.discountPercent) || 0);
+    setMessage(`${data.discountPercent}% saving applied`);
   }
 
   async function handleCheckout() {
@@ -1927,7 +2023,7 @@ function Premium() {
       <label>
         <span>Coupon code</span>
         <div>
-          <input value={code} onChange={(e) => setCode(e.target.value)} placeholder="SUMMER25" />
+          <input value={code} onChange={(e) => setCode(e.target.value)} placeholder="SUMMER50" />
           <button onClick={apply}>Apply</button>
         </div>
       </label>

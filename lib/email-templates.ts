@@ -95,6 +95,6 @@ export function helpReplyEmail({
       <p style="margin:8px 0 0">${escapeHtml(originalMessage).replace(/\n/g, "<br />")}</p>
       <p style="margin:18px 0 0;color:#667990">If screenshots or product images are needed, reply with a link or open a new Help Center request with an image URL attached.</p>
     `,
-    footer: "This ticket has been marked resolved. If the issue continues, open a new request from Help Center.",
+    footer: "Your request remains open until support confirms the issue is resolved.",
   });
 }

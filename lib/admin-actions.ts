@@ -225,8 +225,8 @@ export async function setTwoFactor(identifier: string, enabled: boolean, method 
 }
 
 export async function setUserRole(identifier: string, role: string) {
-  const normalizedRole = ["user", "admin", "dev"].includes(role) ? role : "";
-  if (!normalizedRole) throw new Error("Role must be user, admin, or dev");
+  const normalizedRole = ["user", "admin"].includes(role) ? role : "";
+  if (!normalizedRole) throw new Error("Developer access is controlled by DEV_ACCOUNT_EMAILS");
   const user = await requireUser(identifier);
   await dbRun("UPDATE users SET role = ?, updatedAt = CURRENT_TIMESTAMP WHERE id = ?", [normalizedRole, user.id]);
   return { ...user, role: normalizedRole };

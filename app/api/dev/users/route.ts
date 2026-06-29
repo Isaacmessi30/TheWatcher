@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { dbAll } from "@/lib/db";
-import { banUser, grantPremium, parseDuration, revokePremium, setTwoFactor, setUserRole, unbanUser } from "@/lib/admin-actions";
+import { banUser, grantPremium, parseDuration, revokePremium, setTwoFactor, unbanUser } from "@/lib/admin-actions";
 import { withEffectiveUserRole } from "@/lib/developer-access";
 import { requireDevUser } from "@/lib/server-auth";
 
@@ -27,7 +27,7 @@ export async function GET(request: NextRequest) {
 export async function PATCH(request: NextRequest) {
   try {
     await requireDevUser(request);
-    const { identifier, action, duration, reason, role, method, phone } = await request.json();
+    const { identifier, action, duration, reason, method, phone } = await request.json();
     if (typeof identifier !== "string" || !identifier.trim()) {
       return NextResponse.json({ error: "User email or id is required" }, { status: 400 });
     }
@@ -38,8 +38,6 @@ export async function PATCH(request: NextRequest) {
     if (action === "unban") return NextResponse.json({ user: await unbanUser(identifier) });
     if (action === "enable_2fa") return NextResponse.json({ user: await setTwoFactor(identifier, true, method || "email", phone) });
     if (action === "disable_2fa") return NextResponse.json({ user: await setTwoFactor(identifier, false) });
-    if (action === "set_role") return NextResponse.json({ user: await setUserRole(identifier, role) });
-
     return NextResponse.json({ error: "Invalid action" }, { status: 400 });
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : "Update failed" }, { status: 500 });
